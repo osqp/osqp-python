@@ -28,6 +28,31 @@ class derivative_tests(unittest.TestCase):
     def setUp(self):
         npr.seed(1)
 
+    def test_adjoint_matrix_shapes_with_empty_rows(self):
+        P = sparse.csc_matrix(np.diag([2.0, 2.0, 0.0]))
+        q = np.array([-2.0, -4.0, -1.0])
+        A = sparse.csc_matrix([[0.0, 0.0, 1.0], [0.0, 0.0, 0.0]])
+        l = np.array([0.0, -1.0])
+        u = np.array([3.0, 1.0])
+
+        model = osqp.OSQP(algebra='builtin')
+        model.setup(P, q, A, l, u, eps_abs=eps_abs, eps_rel=eps_rel, verbose=False)
+        result = model.solve(raise_error=True)
+        npt.assert_allclose(result.x, [1.0, 2.0, 3.0], rtol=0, atol=1e-7)
+
+        # Differentiate x[0] + x[2] at the solution.
+        model.adjoint_derivative_compute(dx=np.array([1.0, 0.0, 1.0]))
+        expected_dP = np.diag([-0.5, 0.0, 0.0])
+        expected_dA = [[0.0, 0.0, -3.0], [0.0, 0.0, 0.0]]
+        dP, dA = model.adjoint_derivative_get_mat()
+        with self.subTest(matrix='dP'):
+            npt.assert_allclose(dP, expected_dP, rtol=0, atol=1e-7)
+        with self.subTest(matrix='dA'):
+            npt.assert_allclose(dA, expected_dA, rtol=0, atol=1e-7)
+        with self.subTest(matrix='full dP'):
+            dP, _ = model.adjoint_derivative_get_mat(dP_as_triu=False)
+            npt.assert_allclose(dP, expected_dP, rtol=0, atol=1e-7)
+
     def get_prob(self, n=10, m=3, P_scale=1.0, A_scale=1.0):
         L = np.random.randn(n, n - 1)
         # P = sparse.csc_matrix(L.dot(L.T) + 5. * sparse.eye(n))

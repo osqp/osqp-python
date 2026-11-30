@@ -265,7 +265,7 @@ class OSQP:
 
     def _as_dense(self, m):
         assert isinstance(m, self.ext.CSC)
-        _m_csc = spa.csc_matrix((m.x, m.i, m.p))
+        _m_csc = spa.csc_matrix((m.x, m.i, m.p), shape=(m.m, m.n))
         return np.array(_m_csc.todense())
 
     def _csc_triu_as_csc_full(self, m):
