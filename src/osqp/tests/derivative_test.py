@@ -67,7 +67,13 @@ class derivative_tests(unittest.TestCase):
         if true_y is None:
             m.adjoint_derivative_compute(dx=x - true_x)
         else:
-            m.adjoint_derivative_compute(dx=x - true_x, dy=y - true_y)
+            # OSQP uses a single dy for both bound multipliers. Pass the
+            # residual for the active bound, or zero for an inactive row.
+            dy = np.select(
+                [y < 0, y > 0],
+                [-y - np.maximum(-true_y, 0), y - np.maximum(true_y, 0)],
+            )
+            m.adjoint_derivative_compute(dx=x - true_x, dy=dy)
 
         dP, dA = m.adjoint_derivative_get_mat()
         dq, dl, du = m.adjoint_derivative_get_vec()
@@ -630,13 +636,11 @@ class derivative_tests(unittest.TestCase):
 
         npt.assert_allclose(dq_fd, dq_computed, rtol=rel_tol_relaxed, atol=abs_tol_relaxed)
 
-    def _test_dl_dq_nonzero_dy(self, verbose=False):
+    def test_dl_dq_nonzero_dy(self, verbose=False):
         n, m = 6, 3
 
         prob = self.get_prob(n=n, m=m, P_scale=1.0, A_scale=1.0)
         P, q, A, l, u, true_x, true_y = prob
-        # u = l
-        # l[20:40] = -osqp.constant('OSQP_INFTY', algebra='builtin')
         num_eq = 2
         u[:num_eq] = l[:num_eq]
 
@@ -667,7 +671,6 @@ class derivative_tests(unittest.TestCase):
 
             true_yu = np.maximum(true_y, 0)
             true_yl = -np.minimum(true_y, 0)
-            # return 0.5 * np.sum(np.square(x_hat - true_x)) + np.sum(yl_hat) + np.sum(yu_hat)
             return 0.5 * (
                 np.sum(np.square(x_hat - true_x))
                 + np.sum(np.square(yl_hat - true_yl))
