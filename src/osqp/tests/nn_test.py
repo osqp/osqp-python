@@ -244,3 +244,19 @@ def test_dl_du(algebra, solver_type, atol, rtol, decimal_tol):
         print('du_fd: ', np.round(du_fd, decimals=4))
         print('du: ', np.round(du, decimals=4))
     npt.assert_allclose(du_fd, du, rtol=RTOL, atol=ATOL)
+
+
+def test_max_iter(algebra, solver_type, atol, rtol, decimal_tol):
+    npr.seed(1)
+    n = 5
+    P = spa.csc_matrix(np.eye(n))
+    A = spa.csc_matrix(npr.randn(n, n))
+    values = [torch.DoubleTensor(x) for x in [P.data, npr.randn(n), A.data, -0.1 * np.ones(n), 0.1 * np.ones(n)]]
+
+    def solve(**kwargs):
+        layer = OSQP(P.nonzero(), P.shape, A.nonzero(), A.shape, algebra=algebra, solver_type=solver_type, **kwargs)
+        return layer(*values)
+
+    solve()
+    with pytest.raises(RuntimeError, match='Unable to solve QP'):
+        solve(max_iter=1)
