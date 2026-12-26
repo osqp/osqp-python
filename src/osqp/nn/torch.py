@@ -153,6 +153,7 @@ def _OSQP_Fn(
                         verbose=verbose,
                         eps_abs=eps_abs,
                         eps_rel=eps_rel,
+                        max_iter=max_iter,
                     )
                 result = solver.solve()
                 status = result.info.status_val
